@@ -87,6 +87,10 @@ MAILERS = {
     },
 }
 
+# OpenStreetMap refuses map tiles to pages that send no Referer, which Django's
+# default ("same-origin") causes. This sends other sites the origin only.
+SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"
+
 CACHES = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
 
 # --- Fuel route planner ----------------------------------------------------

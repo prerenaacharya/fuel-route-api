@@ -171,6 +171,8 @@ class ApiTests(TestCase):
     def test_home_page_shows_the_form_without_planning(self):
         page = self.client.get("/")
         self.assertContains(page, 'name="start"')
+        # OpenStreetMap blocks map tiles without a Referer.
+        self.assertEqual(page["Referrer-Policy"], "strict-origin-when-cross-origin")
         self.get.assert_not_called()
 
     def test_form_keeps_and_escapes_input_on_error(self):

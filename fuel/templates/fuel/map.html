@@ -3,11 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Fuel route</title>
-{% if plan %}
+<title>Fuel route planner</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-{% endif %}
 <style>
   body { margin: 0; font: 14px/1.45 system-ui, sans-serif; color: #1d2733; }
   .layout { display: flex; height: 100vh; }
@@ -20,56 +18,122 @@
   li { border-top: 1px solid #dde3e9; padding: 10px 0; }
   .pin { background: #14532d; color: #fff; border: 2px solid #fff; border-radius: 50%;
          box-shadow: 0 1px 4px #0006; font-weight: 650; text-align: center; line-height: 24px; }
+  form { display: grid; gap: 10px; margin-bottom: 22px; }
+  form label { display: grid; gap: 4px; font-weight: 600; }
+  form input[type="text"] { font: inherit; padding: 8px 10px; border: 1px solid #8a97a5; border-radius: 6px; }
+  form label.check { display: flex; align-items: center; gap: 8px; font-weight: 400; }
+  form button { font: inherit; font-weight: 600; padding: 9px 12px; cursor: pointer; color: #fff;
+                background: #1d4ed8; border: 0; border-radius: 6px; }
+  form button:hover { background: #1e40af; }
+  form button:disabled { background: #64748b; cursor: progress; }
+  .error { color: #991b1b; background: #fef2f2; border-radius: 6px; padding: 10px 12px; margin: 0; }
+  .options { display: grid; gap: 8px; margin-bottom: 20px; }
+  .options button { font: inherit; color: inherit; text-align: left; padding: 9px 12px; cursor: pointer;
+                    background: #fff; border: 1px solid #c5ced8; border-radius: 6px; }
+  .options button:hover { border-color: #1d4ed8; }
+  .options button[aria-pressed="true"] { border-color: #1d4ed8; background: #eef3ff; }
+  [hidden] { display: none; }
   @media (max-width: 700px) {
     .layout { flex-direction: column; } #map { order: -1; min-height: 55vh; } aside { width: auto; }
   }
 </style>
 </head>
 <body>
-{% if error %}
-<main style="padding: 24px"><h1>Could not plan this route</h1><p>{{ error }}</p></main>
-{% else %}
 <div class="layout">
   <aside>
-    <h1>{{ plan.start.label }} to {{ plan.finish.label }}</h1>
-    <div class="cost">${{ plan.total_fuel_cost_usd|floatformat:2 }}</div>
-    <div class="muted">{{ plan.fuel_purchased_gallons }} gal over {{ plan.distance_miles }} miles</div>
-    <ol>
-      {% for stop in plan.fuel_stops %}
-      <li>
-        <strong>{{ stop.stop }}. {{ stop.name }}</strong><br>
-        {{ stop.city }}{% if stop.state %}, {{ stop.state }}{% endif %} <span class="muted">· mile {{ stop.mile|floatformat:0 }}</span><br>
-        {{ stop.gallons }} gal at ${{ stop.price_per_gallon|floatformat:3 }} = ${{ stop.cost_usd|floatformat:2 }}
-        {% if stop.price_is_estimate %}<br><em class="muted">Estimated. {{ stop.address }}</em>{% endif %}
-      </li>
-      {% empty %}
-      <li>No fuel stop needed.</li>
+    <form action="{% url 'route-map' %}" method="get">
+      <label>Start
+        <input type="text" name="start" value="{{ form.start }}" placeholder="New York, NY" maxlength="200" required>
+      </label>
+      <label>Finish
+        <input type="text" name="finish" value="{{ form.finish }}" placeholder="Los Angeles, CA" maxlength="200" required>
+      </label>
+      <label class="check">
+        <input type="checkbox" name="alternatives" value="1"{% if form.alternatives %} checked{% endif %}>
+        Compare route options
+      </label>
+      <button type="submit">Plan route</button>
+    </form>
+    {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+    {% if not trip and not error %}<p class="muted">Enter a US city and state, ZIP code or address.</p>{% endif %}
+    {% if trip %}
+    <h1>{{ trip.start.label }} to {{ trip.finish.label }}</h1>
+    {% if trip.options|length > 1 %}
+    <div class="options">
+      {% for plan in trip.options %}
+      <button type="button" data-option="{{ forloop.counter0 }}">
+        <strong>Route {{ plan.option }}: ${{ plan.total_fuel_cost_usd|floatformat:2 }}</strong>{% if plan.is_fastest %} · Fastest{% endif %}{% if plan.is_cheapest %} · Cheapest{% endif %}<br>
+        <span class="muted">{{ plan.distance_miles }} miles, {{ plan.duration_hours }} hours, {{ plan.fuel_stops|length }} stop{{ plan.fuel_stops|length|pluralize }}</span>
+      </button>
       {% endfor %}
-    </ol>
+    </div>
+    {% elif form.alternatives %}
+    <p class="muted">Only one route was found for this trip.</p>
+    {% endif %}
+    {% for plan in trip.options %}
+    <section data-plan="{{ forloop.counter0 }}"{% if not forloop.first %} hidden{% endif %}>
+      <div class="cost">${{ plan.total_fuel_cost_usd|floatformat:2 }}</div>
+      <div class="muted">{{ plan.fuel_purchased_gallons }} gal over {{ plan.distance_miles }} miles</div>
+      <ol>
+        {% for stop in plan.fuel_stops %}
+        <li>
+          <strong>{{ stop.stop }}. {{ stop.name }}</strong><br>
+          {{ stop.city }}{% if stop.state %}, {{ stop.state }}{% endif %} <span class="muted">· mile {{ stop.mile|floatformat:0 }}</span><br>
+          {{ stop.gallons }} gal at ${{ stop.price_per_gallon|floatformat:3 }} = ${{ stop.cost_usd|floatformat:2 }}
+          {% if stop.price_is_estimate %}<br><em class="muted">Estimated. {{ stop.address }}</em>{% endif %}
+        </li>
+        {% empty %}
+        <li>No fuel stop needed.</li>
+        {% endfor %}
+      </ol>
+    </section>
+    {% endfor %}
+    {% endif %}
   </aside>
   <div id="map"></div>
 </div>
-{{ plan|json_script:"plan" }}
+{% if trip %}{{ trip|json_script:"trip" }}{% endif %}
 <script>
-  const plan = JSON.parse(document.getElementById("plan").textContent);
-  const map = L.map("map");
+  // A new trip can take a few seconds: show progress and block double clicks.
+  const submit = document.querySelector("form button");
+  const setBusy = busy => { submit.disabled = busy; submit.textContent = busy ? "Planning…" : "Plan route"; };
+  document.querySelector("form").addEventListener("submit", () => setBusy(true));
+  window.addEventListener("pageshow", () => setBusy(false));  // also after the Back button
+
+  const map = L.map("map").setView([39.5, -98.35], 4);
   L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
     maxZoom: 19, attribution: "&copy; OpenStreetMap contributors",
   }).addTo(map);
-  const line = L.polyline(plan.route.coordinates.map(([lon, lat]) => [lat, lon]),
-                          { color: "#1d4ed8", weight: 5, opacity: .8 }).addTo(map);
-  map.fitBounds(line.getBounds(), { padding: [30, 30] });
+{% if trip %}
+  const trip = JSON.parse(document.getElementById("trip").textContent);
   const text = value => document.createTextNode(value);  // never parsed as HTML
-  for (const [place, color] of [[plan.start, "#16a34a"], [plan.finish, "#dc2626"]]) {
+
+  const lines = trip.options.map((plan, index) =>
+    L.polyline(plan.route.coordinates.map(([lon, lat]) => [lat, lon])).addTo(map).on("click", () => select(index)));
+  map.fitBounds(L.featureGroup(lines).getBounds(), { padding: [30, 30] });
+
+  for (const [place, color] of [[trip.start, "#16a34a"], [trip.finish, "#dc2626"]]) {
     L.circleMarker([place.lat, place.lon], { radius: 8, color: "#fff", weight: 2, fillColor: color, fillOpacity: 1 })
       .addTo(map).bindPopup(text(place.label));
   }
-  for (const s of plan.fuel_stops) {
+  const stops = trip.options.map(plan => L.layerGroup(plan.fuel_stops.map(s =>
     L.marker([s.lat, s.lon], { icon: L.divIcon({ className: "pin", html: String(s.stop), iconSize: [24, 24] }) })
-      .addTo(map)
-      .bindPopup(text(`${s.name}, ${s.city}${s.state ? ", " + s.state : ""}: ${s.gallons} gal at $${s.price_per_gallon.toFixed(3)} = $${s.cost_usd.toFixed(2)}`));
+      .bindPopup(text(`${s.name}, ${s.city}${s.state ? ", " + s.state : ""}: ${s.gallons} gal at $${s.price_per_gallon.toFixed(3)} = $${s.cost_usd.toFixed(2)}`)))));
+
+  // Highlight one route and show only its stops.
+  function select(chosen) {
+    lines.forEach((line, i) => line.setStyle(i === chosen
+      ? { color: "#1d4ed8", weight: 5, opacity: .85 } : { color: "#64748b", weight: 4, opacity: .6 }));
+    lines[chosen].bringToFront();
+    stops.forEach((group, i) => i === chosen ? group.addTo(map) : group.remove());
+    document.querySelectorAll("[data-plan]").forEach(el => { el.hidden = Number(el.dataset.plan) !== chosen; });
+    document.querySelectorAll("[data-option]").forEach(el =>
+      el.setAttribute("aria-pressed", String(Number(el.dataset.option) === chosen)));
   }
-</script>
+  document.querySelectorAll("[data-option]").forEach(el =>
+    el.addEventListener("click", () => select(Number(el.dataset.option))));
+  select(0);
 {% endif %}
+</script>
 </body>
 </html>

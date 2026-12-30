@@ -16,8 +16,8 @@ python manage.py load_data      # once, about 20 seconds
 python manage.py runserver
 ```
 
-Then open <http://localhost:8000/api/route/?start=New York, NY&finish=Los Angeles, CA>,
-or import `postman_collection.json` into Postman. Run the tests with `python manage.py test`.
+Then open <http://localhost:8000/> to plan a trip on the map, call
+<http://localhost:8000/api/route/?start=New York, NY&finish=Los Angeles, CA> for JSON, or import `postman_collection.json` into Postman. Run the tests with `python manage.py test`.
 
 ## API
 
@@ -28,6 +28,7 @@ or import `postman_collection.json` into Postman. Run the tests with `python man
 | `start`, `finish` | yes | `City, ST`, a ZIP code, `lat,lon`, or a street address |
 | `initial_range` | no | Miles of fuel already in the tank, 0 to 500. Default 0 |
 | `stop_penalty` | no | Dollars a stop must save to be worth making. Default 5; 0 gives the absolute cheapest plan |
+| `alternatives` | no | `1` returns every route OSRM offers (usually two), each with its own fuel plan |
 
 Main response fields:
 
@@ -38,6 +39,10 @@ Main response fields:
 | `fuel_stops` | Where to stop, gallons to buy, price and cost, in driving order |
 | `route` | GeoJSON line of the route |
 | `routing_api_calls` | Routing calls made for this request: 1, or 0 when cached |
+
+With `alternatives=1`, the plan fields move into an `options` list with one entry per route,
+marked `is_fastest` and `is_cheapest`. The map lets you switch between them. It is still a
+single routing call.
 
 Errors are `{"error": "..."}` with status 400 (bad input), 422 (no possible route),
 502 (routing service down) or 503 (data not loaded).

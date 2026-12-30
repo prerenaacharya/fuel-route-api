@@ -1,3 +1,8 @@
 from django.urls import include, path
 
-urlpatterns = [path("api/", include("fuel.urls"))]
+from fuel.views import route_map
+
+urlpatterns = [
+    path("", route_map, name="home"),
+    path("api/", include("fuel.urls")),
+]

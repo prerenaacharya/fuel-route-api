@@ -26,18 +26,35 @@ def route(request):
         "initial_range": params["initial_range"],
         "stop_penalty": params["penalty"],
     }
+    if params["alternatives"]:
+        query["alternatives"] = 1
     map_url = request.build_absolute_uri(f"{reverse('route-map')}?{urlencode(query)}")
     return JsonResponse({"map_url": map_url, **plan})
 
 
 @require_GET
 def route_map(request):
-    """The same plan drawn on an interactive map. Reuses the cached route."""
+    """A search form and the plan on an interactive map. Reuses the cached route."""
+    data = request.GET
+    searched = "start" in data or "finish" in data
+    form = {
+        "start": data.get("start", ""),
+        "finish": data.get("finish", ""),
+        "alternatives": _flag(data, "alternatives") if searched else True,
+    }
+    if not searched:
+        return render(request, "fuel/map.html", {"form": form})
     try:
-        plan = plan_trip(**_parse(request.GET))
+        plan = plan_trip(**_parse(data))
     except PlannerError as exc:
-        return render(request, "fuel/map.html", {"error": str(exc)}, status=exc.status)
-    return render(request, "fuel/map.html", {"plan": plan})
+        context = {"form": form, "error": str(exc)}
+        return render(request, "fuel/map.html", context, status=exc.status)
+    trip = {
+        "start": plan["start"],
+        "finish": plan["finish"],
+        "options": plan.get("options") or [plan],
+    }
+    return render(request, "fuel/map.html", {"form": form, "trip": trip})
 
 
 def _read(request):
@@ -65,7 +82,12 @@ def _parse(data):
         "finish_text": finish,
         "initial_range": _number(data, "initial_range", 0, settings.VEHICLE_RANGE_MILES),
         "penalty": _number(data, "stop_penalty", settings.DEFAULT_STOP_PENALTY, 1000),
+        "alternatives": _flag(data, "alternatives"),
     }
+
+
+def _flag(data, name):
+    return str(data.get(name, "")).lower() in ("1", "true", "yes")
 
 
 def _number(data, name, default, maximum):

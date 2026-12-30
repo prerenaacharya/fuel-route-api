@@ -10,7 +10,7 @@ from django.test import SimpleTestCase, TestCase
 
 from .models import Place, Station
 from .services import routing, stations
-from .services.errors import LocationError
+from .services.errors import LocationError, NoRouteError
 from .services.geocoding import geocode
 from .services.optimizer import _fill_amounts, optimise
 
@@ -122,12 +122,13 @@ class ApiTests(TestCase):
     def osrm(url, **kwargs):
         points = np.column_stack([np.full(400, 40.0), np.linspace(-100, -80, 400)])
         length = routing.haversine(points[:-1], points[1:]).sum()
+        fast = {"distance": length * routing.METERS_PER_MILE,
+                "duration": 36000, "geometry": encode(points)}
+        shorter = {**fast, "distance": fast["distance"] * 0.95, "duration": 40000}
+        wanted = "alternatives" in kwargs.get("params", {})
         response = mock.Mock()
         response.json.return_value = {
-            "code": "Ok",
-            "routes": [{"distance": length * routing.METERS_PER_MILE,
-                        "duration": 36000, "geometry": encode(points)}],
-        }
+            "code": "Ok", "routes": [fast, shorter] if wanted else [fast]}
         return response
 
     def test_plan(self):
@@ -153,6 +154,36 @@ class ApiTests(TestCase):
         first = response.json()["fuel_stops"][0]
         self.assertTrue(first["price_is_estimate"])
         self.assertEqual((first["lon"], first["price_per_gallon"]), (-100, 3.5))
+
+    def test_alternatives_give_one_plan_per_route_from_one_call(self):
+        query = {"start": "Alpha, CO", "finish": "Omega, OH", "alternatives": "1"}
+        data = self.client.get("/api/route/", query).json()
+        self.assertEqual(data["routing_api_calls"], 1)
+        flags = [(o["option"], o["is_fastest"], o["is_cheapest"]) for o in data["options"]]
+        self.assertEqual(flags, [(1, True, False), (2, False, True)])
+        for option in data["options"]:
+            self.assertAlmostEqual(
+                option["fuel_purchased_gallons"], option["distance_miles"] / 10, delta=0.02)
+        page = self.client.get(data["map_url"])
+        self.assertContains(page, 'data-option="1"')
+        self.assertEqual(self.get.call_count, 1)
+
+    def test_home_page_shows_the_form_without_planning(self):
+        page = self.client.get("/")
+        self.assertContains(page, 'name="start"')
+        self.get.assert_not_called()
+
+    def test_form_keeps_and_escapes_input_on_error(self):
+        page = self.client.get("/api/route/map/", {"start": 'Toronto"><script>', "finish": ""})
+        self.assertContains(page, "are required", status_code=400)
+        self.assertContains(page, "Toronto&quot;&gt;&lt;script&gt;", status_code=400)
+
+    def test_impossible_alternative_is_skipped(self):
+        plans = [NoRouteError("too far"), {"duration_hours": 1, "total_fuel_cost_usd": 5}]
+        with mock.patch("fuel.services.planner._plan_route", side_effect=plans):
+            query = {"start": "Alpha, CO", "finish": "Omega, OH", "alternatives": "1"}
+            data = self.client.get("/api/route/", query).json()
+        self.assertEqual(len(data["options"]), 1)
 
     def test_falls_back_to_second_server(self):
         good = self.osrm("")

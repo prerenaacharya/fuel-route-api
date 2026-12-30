@@ -27,17 +27,25 @@ class Route:
     miles: np.ndarray  # (n,) distance from the start at each point
 
 
-def get_route(start, finish):
-    """Return (route, number of routing API calls made)."""
-    cache_key = f"route:{start.lat:.5f},{start.lon:.5f}:{finish.lat:.5f},{finish.lon:.5f}"
-    if route := cache.get(cache_key):
-        return route, 0
+def get_routes(start, finish, alternatives=False):
+    """Return (routes, number of routing API calls made), the fastest route first.
+
+    Alternatives come from the same single call. OSRM decides how many exist, so
+    the list may still hold only one route.
+    """
+    kind = "routes" if alternatives else "route"
+    cache_key = f"{kind}:{start.lat:.5f},{start.lon:.5f}:{finish.lat:.5f},{finish.lon:.5f}"
+    if routes := cache.get(cache_key):
+        return routes, 0
+    params = {"overview": "full", "geometries": "polyline"}
+    if alternatives:
+        params["alternatives"] = settings.MAX_ALTERNATIVES
     path = f"{start.lon:.5f},{start.lat:.5f};{finish.lon:.5f},{finish.lat:.5f}"
     for calls, base_url in enumerate(settings.OSRM_URLS, start=1):
         try:
             response = _session.get(
                 f"{base_url}/{path}",
-                params={"overview": "full", "geometries": "polyline"},
+                params=params,
                 headers={"User-Agent": settings.HTTP_USER_AGENT},
                 timeout=settings.ROUTING_TIMEOUT_SECONDS,
             )
@@ -49,9 +57,10 @@ def get_route(start, finish):
         if code in ("NoRoute", "NoSegment"):
             raise NoRouteError("There is no driving route between these locations.")
         if code == "Ok":
-            route = _build_route(data["routes"][0])
-            cache.set(cache_key, route, settings.ROUTE_CACHE_SECONDS)
-            return route, calls
+            found = data["routes"] if alternatives else data["routes"][:1]
+            routes = [_build_route(item) for item in found]
+            cache.set(cache_key, routes, settings.ROUTE_CACHE_SECONDS)
+            return routes, calls
         logger.warning("Routing server %s answered %s", base_url, code)
     raise UpstreamError("The routing service is unavailable. Please try again shortly.")
 

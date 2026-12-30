@@ -65,6 +65,38 @@
       }
     },
     {
+      "name": "Compare route options",
+      "request": {
+        "method": "GET",
+        "description": "Every route OSRM offers, each with its own fuel plan. Still one routing call.",
+        "url": {
+          "raw": "{{base}}/api/route/?start=Chicago, IL&finish=Dallas, TX&alternatives=1",
+          "host": [
+            "{{base}}"
+          ],
+          "path": [
+            "api",
+            "route",
+            ""
+          ],
+          "query": [
+            {
+              "key": "start",
+              "value": "Chicago, IL"
+            },
+            {
+              "key": "finish",
+              "value": "Dallas, TX"
+            },
+            {
+              "key": "alternatives",
+              "value": "1"
+            }
+          ]
+        }
+      }
+    },
+    {
       "name": "POST with JSON",
       "request": {
         "method": "POST",

@@ -105,6 +105,7 @@ OSRM_URLS = (
     "https://routing.openstreetmap.de/routed-car/route/v1/driving",
 )
 ROUTING_TIMEOUT_SECONDS = 15
+MAX_ALTERNATIVES = 3  # extra routes to ask for when a request wants options
 ROUTE_CACHE_SECONDS = 24 * 60 * 60
 # Used only for inputs the offline place table cannot resolve (street addresses).
 NOMINATIM_URL = "https://nominatim.openstreetmap.org/search"

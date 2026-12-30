@@ -1,0 +1,5 @@
+Django>=6.1,<6.2
+requests>=2.32
+numpy>=2.0
+geonamescache>=3.0
+zipcodes>=3.0

@@ -1,0 +1,161 @@
+{
+  "info": {
+    "name": "Fuel Route API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Coast to coast",
+      "request": {
+        "method": "GET",
+        "description": "Several fuel stops. Send twice: the second is served from cache (routing_api_calls = 0).",
+        "url": {
+          "raw": "{{base}}/api/route/?start=New York, NY&finish=Los Angeles, CA",
+          "host": [
+            "{{base}}"
+          ],
+          "path": [
+            "api",
+            "route",
+            ""
+          ],
+          "query": [
+            {
+              "key": "start",
+              "value": "New York, NY"
+            },
+            {
+              "key": "finish",
+              "value": "Los Angeles, CA"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Absolute cheapest (no stop penalty)",
+      "request": {
+        "method": "GET",
+        "description": "Slightly cheaper, many more stops.",
+        "url": {
+          "raw": "{{base}}/api/route/?start=New York, NY&finish=Los Angeles, CA&stop_penalty=0",
+          "host": [
+            "{{base}}"
+          ],
+          "path": [
+            "api",
+            "route",
+            ""
+          ],
+          "query": [
+            {
+              "key": "start",
+              "value": "New York, NY"
+            },
+            {
+              "key": "finish",
+              "value": "Los Angeles, CA"
+            },
+            {
+              "key": "stop_penalty",
+              "value": "0"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "POST with JSON",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"start\": \"Chicago, IL\",\n  \"finish\": \"Dallas, TX\"\n}"
+        },
+        "url": {
+          "raw": "{{base}}/api/route/",
+          "host": [
+            "{{base}}"
+          ],
+          "path": [
+            "api",
+            "route",
+            ""
+          ]
+        }
+      }
+    },
+    {
+      "name": "Start with a full tank",
+      "request": {
+        "method": "GET",
+        "description": "Only fuel bought on the way is counted.",
+        "url": {
+          "raw": "{{base}}/api/route/?start=Chicago, IL&finish=Dallas, TX&initial_range=500",
+          "host": [
+            "{{base}}"
+          ],
+          "path": [
+            "api",
+            "route",
+            ""
+          ],
+          "query": [
+            {
+              "key": "start",
+              "value": "Chicago, IL"
+            },
+            {
+              "key": "finish",
+              "value": "Dallas, TX"
+            },
+            {
+              "key": "initial_range",
+              "value": "500"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Error: outside the USA",
+      "request": {
+        "method": "GET",
+        "description": "Returns 400 with a message.",
+        "url": {
+          "raw": "{{base}}/api/route/?start=Toronto&finish=Denver, CO",
+          "host": [
+            "{{base}}"
+          ],
+          "path": [
+            "api",
+            "route",
+            ""
+          ],
+          "query": [
+            {
+              "key": "start",
+              "value": "Toronto"
+            },
+            {
+              "key": "finish",
+              "value": "Denver, CO"
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "base",
+      "value": "http://localhost:8000"
+    }
+  ]
+}

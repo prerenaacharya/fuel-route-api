@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fuel route</title>
+{% if plan %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+{% endif %}
+<style>
+  body { margin: 0; font: 14px/1.45 system-ui, sans-serif; color: #1d2733; }
+  .layout { display: flex; height: 100vh; }
+  aside { width: 320px; box-sizing: border-box; padding: 20px; overflow-y: auto; }
+  #map { flex: 1; }
+  h1 { font-size: 17px; margin: 0 0 12px; }
+  .cost { font-size: 32px; font-weight: 650; line-height: 1.1; }
+  .muted { color: #5b6876; }
+  ol { list-style: none; margin: 20px 0 0; padding: 0; }
+  li { border-top: 1px solid #dde3e9; padding: 10px 0; }
+  .pin { background: #14532d; color: #fff; border: 2px solid #fff; border-radius: 50%;
+         box-shadow: 0 1px 4px #0006; font-weight: 650; text-align: center; line-height: 24px; }
+  @media (max-width: 700px) {
+    .layout { flex-direction: column; } #map { order: -1; min-height: 55vh; } aside { width: auto; }
+  }
+</style>
+</head>
+<body>
+{% if error %}
+<main style="padding: 24px"><h1>Could not plan this route</h1><p>{{ error }}</p></main>
+{% else %}
+<div class="layout">
+  <aside>
+    <h1>{{ plan.start.label }} to {{ plan.finish.label }}</h1>
+    <div class="cost">${{ plan.total_fuel_cost_usd|floatformat:2 }}</div>
+    <div class="muted">{{ plan.fuel_purchased_gallons }} gal over {{ plan.distance_miles }} miles</div>
+    <ol>
+      {% for stop in plan.fuel_stops %}
+      <li>
+        <strong>{{ stop.stop }}. {{ stop.name }}</strong><br>
+        {{ stop.city }}{% if stop.state %}, {{ stop.state }}{% endif %} <span class="muted">· mile {{ stop.mile|floatformat:0 }}</span><br>
+        {{ stop.gallons }} gal at ${{ stop.price_per_gallon|floatformat:3 }} = ${{ stop.cost_usd|floatformat:2 }}
+        {% if stop.price_is_estimate %}<br><em class="muted">Estimated. {{ stop.address }}</em>{% endif %}
+      </li>
+      {% empty %}
+      <li>No fuel stop needed.</li>
+      {% endfor %}
+    </ol>
+  </aside>
+  <div id="map"></div>
+</div>
+{{ plan|json_script:"plan" }}
+<script>
+  const plan = JSON.parse(document.getElementById("plan").textContent);
+  const map = L.map("map");
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    maxZoom: 19, attribution: "&copy; OpenStreetMap contributors",
+  }).addTo(map);
+  const line = L.polyline(plan.route.coordinates.map(([lon, lat]) => [lat, lon]),
+                          { color: "#1d4ed8", weight: 5, opacity: .8 }).addTo(map);
+  map.fitBounds(line.getBounds(), { padding: [30, 30] });
+  const text = value => document.createTextNode(value);  // never parsed as HTML
+  for (const [place, color] of [[plan.start, "#16a34a"], [plan.finish, "#dc2626"]]) {
+    L.circleMarker([place.lat, place.lon], { radius: 8, color: "#fff", weight: 2, fillColor: color, fillOpacity: 1 })
+      .addTo(map).bindPopup(text(place.label));
+  }
+  for (const s of plan.fuel_stops) {
+    L.marker([s.lat, s.lon], { icon: L.divIcon({ className: "pin", html: String(s.stop), iconSize: [24, 24] }) })
+      .addTo(map)
+      .bindPopup(text(`${s.name}, ${s.city}${s.state ? ", " + s.state : ""}: ${s.gallons} gal at $${s.price_per_gallon.toFixed(3)} = $${s.cost_usd.toFixed(2)}`));
+  }
+</script>
+{% endif %}
+</body>
+</html>
